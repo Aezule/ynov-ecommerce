@@ -1,10 +1,17 @@
 node {
   def services = ['api', 'worker', 'admin']
-  def imageName = 'TON_DOCKERHUB_USER/ynov-ecommerce'
+  def imageName = 'aezule/ynov-ecommerce'
   def imageTag = env.BUILD_NUMBER ?: 'latest'
 
   stage('Checkout') {
     checkout scm
+  }
+
+  stage('Setup NodeJS') {
+    env.NODEJS_HOME = tool 'node22'
+    env.PATH = "${env.NODEJS_HOME}/bin:${env.PATH}"
+    sh 'node -v'
+    sh 'npm -v'
   }
 
   stage('Test') {
