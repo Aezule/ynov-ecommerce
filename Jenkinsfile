@@ -1,10 +1,12 @@
+@Library('jenkinslibrary') _
+
 node {
   def services = ['api', 'worker', 'admin']
   def imageName = 'aezule/ynov-ecommerce'
   def imageTag = env.BUILD_NUMBER ?: 'latest'
 
   stage('Checkout') {
-    checkout scm
+    source()
   }
 
   stage('Setup NodeJS') {
@@ -14,17 +16,15 @@ node {
     sh 'npm -v'
   }
 
- stage('Test') {
-  services.each { svc ->
-    stage("Test ${svc}") {
-      dir(svc) {
-        sh 'rm -rf node_modules'
-        sh 'npm ci'
-        sh 'npm test'
+  stage('Test') {
+    services.each { svc ->
+      stage("Test ${svc}") {
+        dir(svc) {
+          runtest('node')
+        }
       }
     }
   }
-}
 
   stage('Build Docker image') {
     sh "docker build -t ${imageName}:${imageTag} -t ${imageName}:latest ."
