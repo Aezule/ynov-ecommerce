@@ -14,22 +14,17 @@ node {
     sh 'npm -v'
   }
 
-  stage('Test') {
-    def parallelStages = [:]
-
-    services.each { svc ->
-      parallelStages[svc] = {
-        stage("Test ${svc}") {
-          dir(svc) {
-            sh 'npm ci'
-            sh 'npm test'
-          }
-        }
+ stage('Test') {
+  services.each { svc ->
+    stage("Test ${svc}") {
+      dir(svc) {
+        sh 'rm -rf node_modules'
+        sh 'npm ci'
+        sh 'npm test'
       }
     }
-
-    parallel parallelStages
   }
+}
 
   stage('Build Docker image') {
     sh "docker build -t ${imageName}:${imageTag} -t ${imageName}:latest ."
