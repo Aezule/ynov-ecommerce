@@ -1,26 +1,48 @@
 node {
   def services = ['api', 'worker', 'admin']
+  def imageName = 'TON_DOCKERHUB_USER/ynov-ecommerce'
+  def imageTag = env.BUILD_NUMBER ?: 'latest'
 
-  stage('Checkout') { checkout scm }
+  stage('Checkout') {
+    checkout scm
+  }
 
-  // Boucle dynamique — impossible en déclaratif sans matrix
-  def parallelStages = [:]
-  services.each { svc ->
-    parallelStages[svc] = {
-      stage("Test ${svc}") {
-        dir(svc) {
-          sh 'npm ci && npm test'
+  stage('Test') {
+    def parallelStages = [:]
+
+    services.each { svc ->
+      parallelStages[svc] = {
+        stage("Test ${svc}") {
+          dir(svc) {
+            sh 'npm ci'
+            sh 'npm test'
+          }
         }
       }
     }
-  }
-  parallel parallelStages
 
-  // Logique conditionnelle riche
-  if (env.BRANCH_NAME == 'main' && currentBuild.changeSets.size() > 0) {
-    stage('Release') {
-      def version = sh(returnStdout: true, script: 'git describe --tags').trim()
-      sh "./release.sh ${version}"
+    parallel parallelStages
+  }
+
+  stage('Build Docker image') {
+    sh "docker build -t ${imageName}:${imageTag} -t ${imageName}:latest ."
+  }
+
+  if (env.BRANCH_NAME == 'main') {
+    stage('Push Docker image') {
+      withCredentials([usernamePassword(
+        credentialsId: 'dockerhub-creds',
+        usernameVariable: 'DOCKER_USER',
+        passwordVariable: 'DOCKER_PASS'
+      )]) {
+        sh """
+          set +x
+          echo "\$DOCKER_PASS" | docker login -u "\$DOCKER_USER" --password-stdin
+          docker push ${imageName}:${imageTag}
+          docker push ${imageName}:latest
+          docker logout
+        """
+      }
     }
   }
 }
